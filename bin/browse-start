@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawn, execSync } from "node:child_process";
+import { spawn, execSync, execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync, existsSync, readdirSync, readlinkSync } from "node:fs";
 import { platform, homedir } from "node:os";
 import { join } from "node:path";
@@ -40,6 +40,15 @@ const STATE_FILE = stateFile(port);
 const SHARED_PROFILE = "shared";
 const profileName =
   args["profile-name"] ?? process.env.BROWSE_PROFILE ?? SHARED_PROFILE;
+// A profile name becomes a directory under ~/.browse-tool/profiles and the target
+// of `rsync --delete` when seeding. Accept a plain name only, so it can never
+// resolve outside that folder.
+if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(profileName)) {
+  console.error(
+    `Invalid profile name '${profileName}'. Use letters, digits, '.', '_' or '-' (no slashes).`,
+  );
+  process.exit(1);
+}
 
 const profilesRoot = join(homedir(), ".browse-tool", "profiles");
 const userDataDir = join(profilesRoot, profileName);
@@ -275,8 +284,17 @@ if (shouldSeed && platform() === "darwin") {
   if (existsSync(src)) {
     console.log(`Seeding profile '${profileName}' from ${src} ...`);
     try {
-      execSync(
-        `rsync -a --delete --exclude 'Cache' --exclude 'Code Cache' --exclude 'GPUCache' "${src}/" "${join(userDataDir, "Default")}/"`,
+      execFileSync(
+        "rsync",
+        [
+          "-a",
+          "--delete",
+          "--exclude", "Cache",
+          "--exclude", "Code Cache",
+          "--exclude", "GPUCache",
+          `${src}/`,
+          `${join(userDataDir, "Default")}/`,
+        ],
         { stdio: "inherit" },
       );
     } catch (e) {
