@@ -421,8 +421,20 @@ node scripts/prepare-feedback.mjs \
 
 If you already cloned browse-tool, run `git pull --ff-only` there and start with `npm ci --omit=optional`.
 
+On a Mac without git, Node.js or Homebrew, one line in Terminal does all of the above, including a private copy of Node.js (checksum verified, no admin password), then opens `chrome://extensions` for the steps below:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nino-chavez/browse-tool/main/scripts/install-page-feedback.sh | bash
+```
+
+It installs into `~/browse-tool` and refuses to replace a folder it did not create. Run it again to update.
+
+Or, without git, download [the main branch as a zip](https://github.com/nino-chavez/browse-tool/archive/refs/heads/main.zip), unzip it, rename the folder to `browse-tool`, and move it to a place it can stay, such as your home folder (not Downloads). Then run the same commands from `npm ci --omit=optional` on, inside that folder. To update, replace the folder with a fresh download at the same path and rerun those commands except `install-native-host`.
+
+The native helper records the absolute path of the Node executable that ran `prepare-feedback.mjs`. With Homebrew's Node that is a versioned path under `Cellar/`, which `brew upgrade node` removes, and Page Feedback then stops saving. The installer from [nodejs.org](https://nodejs.org) keeps Node at a fixed path.
+
 1. Open `chrome://extensions` in the Chrome profile where you want to annotate.
-2. Turn on **Developer mode**, select **Load unpacked**, and choose `browse-tool/.page-feedback/chrome-extension`.
+2. Turn on **Developer mode**, select **Load unpacked**, and choose `browse-tool/.page-feedback/chrome-extension`. The macOS file picker hides folders that start with a dot; press **Cmd+Shift+.** to show them.
 3. Pin **Page Feedback** from Chrome's Extensions menu. Open an HTTP or HTTPS page and click the extension.
 4. Start a named review. Choose **Element**, **Region**, or **Whole page**, add a comment, and select **Save comment**.
 5. Run `./.page-feedback/feedback list` from the checkout to confirm the review reached your local inbox.
