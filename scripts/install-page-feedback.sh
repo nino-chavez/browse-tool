@@ -81,7 +81,7 @@ touch "$NEW/$MARKER"
 
 # 3. Dependencies and the extension package, built before the old copy is replaced.
 say "Installing dependencies"
-(cd "$NEW" && npm ci --omit=optional --no-audit --no-fund --loglevel=error)
+(cd "$NEW" && npm ci --omit=optional --no-audit --no-fund --no-update-notifier --loglevel=error)
 
 if [ -e "$DIR" ]; then
   mv "$DIR" "$TMP/previous"
