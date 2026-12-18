@@ -13,28 +13,13 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { findChrome, launchChrome } from "../scripts/test-chrome.mjs";
 
 const BIN = fileURLToPath(new URL("../bin/", import.meta.url));
-
-// Same lookup as browse-start: CHROME_PATH, else the newest Chrome for Testing.
-function findChrome() {
-  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
-  const root = join(process.env.BROWSE_CHROME_HOME || join(homedir(), ".browse-tool", "chrome"), "chrome");
-  let versions = [];
-  try { versions = readdirSync(root).sort().reverse(); } catch {}
-  for (const v of versions) {
-    for (const arch of ["chrome-mac-arm64", "chrome-mac-x64"]) {
-      const p = join(root, v, arch, "Google Chrome for Testing.app", "Contents", "MacOS", "Google Chrome for Testing");
-      if (existsSync(p)) return p;
-    }
-  }
-  return null;
-}
-
 const CHROME = findChrome();
 const SKIP = CHROME ? false : "no Chrome for Testing under ~/.browse-tool/chrome and no CHROME_PATH";
 
@@ -70,12 +55,8 @@ before(async () => {
   if (SKIP) return;
   profile = mkdtempSync(join(tmpdir(), "browse-cdp-hold-profile-"));
   home = mkdtempSync(join(tmpdir(), "browse-cdp-hold-home-"));
-  chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
-    "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
-  // Port 0 lets Chrome pick a free port; it writes the choice to DevToolsActivePort.
-  const portFile = join(profile, "DevToolsActivePort");
-  for (let i = 0; i < 100 && !existsSync(portFile); i++) await new Promise((r) => setTimeout(r, 100));
-  const port = readFileSync(portFile, "utf8").split("\n")[0];
+  chrome = await launchChrome(CHROME, profile, home);
+  const { port } = chrome;
   // No harness id, as from a plain shell: sessionId() then falls back to the
   // parent pid, the case where a held command could land in a different tab.
   env = { ...process.env, HOME: home, BROWSE_PORT: port };
@@ -86,13 +67,15 @@ before(async () => {
   origin = `http://127.0.0.1:${server.address().port}`;
   const nav = await bin("browse-nav", `${origin}/`);
   assert.equal(nav.code, 0, nav.stderr);
+  // Warm the renderer and JIT before measuring. A cold first run on a busy Mac
+  // can take longer than the throttled loop, even if the hold works.
+  ms(await bin("browse-eval", LOOP), "warm-up browse-eval");
 });
 
 after(async () => {
   if (SKIP) return;
-  chrome?.kill();
+  await chrome?.close();
   server?.close();
-  await new Promise((r) => setTimeout(r, 300));
   for (const dir of [profile, home]) if (dir) rmSync(dir, { recursive: true, force: true });
 });
 

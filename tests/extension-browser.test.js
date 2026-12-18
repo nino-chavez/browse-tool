@@ -19,6 +19,10 @@ test("real extension toolbar, native save, CLI read, reload, and status", { time
   const port = Number(process.env.BROWSE_PORT || 9222);
   const profile = userDataDirOf(readState(port)?.pid);
   if (!profile) throw new Error("Cannot identify the automation browser for temporary native-host registration.");
+  // The release runner owns the whole temporary profile. Verify its identity
+  // before creating the native host, even if the caller had a stale state file.
+  const disposable = process.env.BROWSE_VERIFY_PROFILE;
+  if (disposable) assert.equal(profile, disposable, "Unexpected release browser profile");
   const hostFile = join(profile, "NativeMessagingHosts/com.browse_tool.page_feedback.json");
   await mkdir(join(profile, "NativeMessagingHosts"), { recursive: true });
   // Never overwrite a user's installed host. This file is owned by this test only.
@@ -85,7 +89,9 @@ test("real extension toolbar, native save, CLI read, reload, and status", { time
     throw error;
   } finally {
     await popup?.close().catch(() => {}); await page.close();
-    if (loaded) await cdp.send("Extensions.uninstall", { id: prepared.extensionId }).catch(() => {});
+    // Chrome may wait for interactive uninstall confirmation in headless mode.
+    // The release runner closes Chrome and removes its entire throwaway profile.
+    if (loaded && !disposable) await cdp.send("Extensions.uninstall", { id: prepared.extensionId }).catch(() => {});
     await cdp.detach(); browser.disconnect(); server.close();
     await unlink(hostFile);
   }

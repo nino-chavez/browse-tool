@@ -21,6 +21,8 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "verify:core": "node scripts/verify.mjs",
+    "verify:release": "node scripts/verify.mjs --release",
     "test:annotations": "node --test tests/annotations.test.js",
     "test:feedback": "node --test tests/feedback-integration.test.js",
     "test:extension": "node --test tests/extension-browser.test.js",

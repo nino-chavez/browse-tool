@@ -476,6 +476,22 @@ npm run test:feedback
 BROWSE_PORT=9339 npm run test:extension
 ```
 
+## Verify changes
+
+Install the development dependencies with `npm ci`, including the optional MCP SDK.
+Keep `npm test` for the quick suite. Use `npm run verify:core` before handing off
+a change. It also runs the feedback integration tests. Without Chrome for Testing,
+the five browser hold tests report skips and core can still succeed.
+
+Before release, run `npm run verify:release`. It runs the same core tests, requires
+all five browser hold tests, then runs annotations and the real extension in
+sequence. A missing browser, a failed test, a skip or a todo blocks release.
+Use the [Chrome for Testing install](#requirements) or set `CHROME_PATH` to its
+executable. The runner chooses its own port, uses temporary profiles and a
+temporary home, and deletes the profile containing the native host and extension
+on exit. On macOS the test browsers use a mock keychain. Your everyday browser
+and any existing `BROWSE_PORT` stay separate.
+
 ## Recipes
 
 **Scrape headlines:**
